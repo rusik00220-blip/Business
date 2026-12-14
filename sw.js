@@ -1,8 +1,12 @@
-const C = "tycoon-v2";
+const C = "tycoon-v3";
 const FILES = ["./", "index.html", "manifest.webmanifest", "icon-192.png", "icon-512.png", "apple-touch-icon.png"];
 
 self.addEventListener("install", e => {
-  e.waitUntil(caches.open(C).then(c => c.addAll(FILES)));
+  e.waitUntil(
+    caches.open(C).then(c =>
+      Promise.all(FILES.map(f => fetch(new Request(f, { cache: "reload" })).then(r => c.put(f, r))))
+    )
+  );
   self.skipWaiting();
 });
 
@@ -14,9 +18,15 @@ self.addEventListener("activate", e => {
   );
 });
 
+/* network first: always the fresh version when online, the cached one offline */
 self.addEventListener("fetch", e => {
-  if (e.request.method !== "GET") return;
+  if (e.request.method !== "GET" || new URL(e.request.url).origin !== location.origin) return;
   e.respondWith(
-    caches.match(e.request).then(hit => hit || fetch(e.request).catch(() => caches.match("index.html")))
+    fetch(e.request.url, { cache: "no-cache" })
+      .then(r => {
+        if (r.ok) { const copy = r.clone(); caches.open(C).then(c => c.put(e.request.url, copy)); }
+        return r;
+      })
+      .catch(() => caches.match(e.request.url).then(hit => hit || caches.match("index.html")))
   );
 });
