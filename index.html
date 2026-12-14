@@ -80,7 +80,7 @@ const KEY="tycoon-v1";
 const fresh=()=>({cash:1e9,run:0,life:0,cnt:BIZ.map(()=>0),up:{},items:{},stars:0,bet:1e6,t:Date.now(),boost:0,net:0});
 let s;try{s=JSON.parse(localStorage.getItem(KEY))}catch(e){}
 s=Object.assign(fresh(),s||{});
-const gifted=!s.gift100b;if(gifted){s.cash+=1e11;s.gift100b=1}
+let gift=0;if(!s.gift100b){gift+=1e11;s.gift100b=1}if(!s.gift800b){gift+=8e11;s.gift800b=1}s.cash+=gift;
 let tab="biz",mode=1,game="slots",busy=false,cr=null,last=s.t;
 function mult(){let g=1,c=1,b=BIZ.map(()=>1);for(const u of UPS)if(s.up[u.id]){if(u.t=="g")g*=u.m;else if(u.t=="c")c*=u.m;else b[u.i]*=u.m}
  const it=1+ITEMS.reduce((a,x,i)=>a+(s.items[i]?x[3]:0),0)/100;
@@ -163,7 +163,7 @@ document.addEventListener("visibilitychange",()=>{if(document.hidden)save();else
 addEventListener("pagehide",save);
 if("serviceWorker"in navigator)addEventListener("load",()=>navigator.serviceWorker.register("sw.js").catch(()=>{}));
 render();
-if(gifted){toast("🎁 Подарок: +$100B");save()}
+if(gift){toast("🎁 Подарок: +$"+fmt(gift));save()}
 </script>
 </body>
 </html>
