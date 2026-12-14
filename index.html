@@ -77,7 +77,7 @@ BIZ.forEach((b,i)=>[["Менеджер",2,50],["Франшиза",3,2e3],["Мо�
 UPS.sort((a,b)=>a.cost-b.cost);
 const ITEMS=[["🦆","Резиновая уточка удачи",1e6,.1],["🚽","Золотой унитаз",1e8,1],["⌚","Швейцарские часы",2e8,2],["🏎️","Спорткар",2.5e9,4],["🐒","Обезьяна-бухгалтер",5e9,5],["🛥️","Яхта",4e10,8],["✈️","Частный самолёт",6e11,15],["🤖","Робот-дворецкий",3e12,20],["🏝️","Личный остров",1e13,30],["🏰","Замок со рвом",2e14,60],["🚀","Личная ракета",5e15,120],["🐉","Ручной дракон",1e17,250]];
 const KEY="tycoon-v1";
-const fresh=()=>({cash:1e9,run:0,life:0,cnt:BIZ.map(()=>0),up:{},items:{},stars:0,bet:1e6,t:Date.now(),boost:0,net:0});
+const fresh=()=>({cash:1e9,run:0,life:0,cnt:BIZ.map(()=>0),up:{},items:{},stars:0,bet:1e6,t:Date.now(),boost:0,adCd:0,net:0});
 let s;try{s=JSON.parse(localStorage.getItem(KEY))}catch(e){}
 s=Object.assign(fresh(),s||{});
 let gift=0;if(!s.gift100b){gift+=1e11;s.gift100b=1}if(!s.gift800b){gift+=8e11;s.gift800b=1}s.cash+=gift;
@@ -92,7 +92,8 @@ const maxN=i=>Math.max(0,Math.floor(Math.log(s.cash*(G-1)/(BIZ[i][2]*G**s.cnt[i]
 function toast(t){const e=$("#toast");e.textContent=t;e.classList.add("show");clearTimeout(toast.k);toast.k=setTimeout(()=>e.classList.remove("show"),1800)}
 function head(){$("#cash").textContent="$"+fmt(s.cash);$("#ps").textContent="+$"+fmt(perSec())+" в секунду"+(Date.now()<s.boost?" · реклама ×3":"")}
 function afford(){document.querySelectorAll("[data-cost]").forEach(e=>e.classList.toggle("dis",+e.dataset.cost>s.cash))}
-function tick(){const n=Date.now(),dt=Math.min((n-last)/1e3,28800);last=n;const e=perSec()*dt;s.cash+=e;s.run+=e;s.life+=e;if(dt>60)toast("Пока вас не было: +$"+fmt(e));head();afford()}
+function tick(){const n=Date.now(),dt=Math.min((n-last)/1e3,28800);last=n;const e=perSec()*dt;s.cash+=e;s.run+=e;s.life+=e;if(dt>60)toast("Пока вас не было: +$"+fmt(e));head();afford();adTick()}
+function adTick(){const b=document.getElementById("adbtn");if(!b)return;const cd=Math.ceil((s.adCd-Date.now())/1e3),on=Date.now()<s.boost;b.textContent=cd>0?"КД "+Math.floor(cd/60)+":"+String(cd%60).padStart(2,"0"):"Бесплатно";b.classList.toggle("dis",cd>0);const x=document.getElementById("adtx");if(x)x.textContent=on?"Идёт, осталось "+Math.ceil((s.boost-Date.now())/1e3)+" с":"Весь доход ×3 на 2 минуты. Бесплатно, перезарядка 2 минуты"}
 function save(){s.t=Date.now();try{localStorage.setItem(KEY,JSON.stringify(s))}catch(e){}}
 const card=(ic,t,p,btn)=>`<div class="card"><div class="ic">${ic}</div><div class="tx"><h3>${t}</h3><p>${p}</p></div>${btn}</div>`;
 const buy=(a,v,cost,label)=>`<button class="buy" data-a="${a}" data-v="${v}" data-cost="${cost}">${label||""}$${fmt(cost)}</button>`;
@@ -102,7 +103,7 @@ function vBiz(){const m=mult();
   h+=card(b[0],b[1]+" · "+s.cnt[i],"+$"+fmt(b[3]*m.b[i]*m.g)+"/с с каждого",buy("buy",i,c,"×"+n+"<br>"))});
  return h}
 function vUp(){const bc=Math.max(1e6,perSec()*60),on=Date.now()<s.boost,list=UPS.filter(u=>!s.up[u.id]);
- let h=card("📺","Реклама на ТВ",on?"Идёт, осталось "+Math.ceil((s.boost-Date.now())/1e3)+" с":"Весь доход ×3 на 2 минуты",buy("boost",0,bc))+"<h2>Улучшения</h2>";
+ let h=card("📺","Реклама на ТВ",'<span id="adtx"></span>','<button class="buy" id="adbtn" data-a="boost" data-v="0"></button>')+"<h2>Улучшения</h2>";setTimeout(adTick,0);
  h+=list.slice(0,10).map(u=>card(u.t=="b"?BIZ[u.i][0]:u.t=="g"?"📈":"👆",u.name,u.desc,buy("up",u.id,u.cost))).join("");
  return h+(list.length?`<p class="mut">Ещё улучшений: ${Math.max(0,list.length-10)}</p>`:`<p class="mut">Все улучшения куплены</p>`)}
 function vShop(){const own=ITEMS.filter((x,i)=>s.items[i]).map(x=>x[0]).join(" ");
@@ -149,7 +150,7 @@ document.addEventListener("click",e=>{const x=e.target.closest("[data-a]");if(!x
  else if(a=="mode"){mode=v=="max"?"max":+v;render()}
  else if(a=="buy"){const i=+v,n=mode=="max"?maxN(i):mode;if(n<1||costFor(i,n)>s.cash)return toast("Не хватает денег");s.cash-=costFor(i,n);s.cnt[i]+=n;render()}
  else if(a=="up"){const u=UPS.find(q=>q.id==v);if(s.cash<u.cost)return toast("Не хватает денег");s.cash-=u.cost;s.up[u.id]=1;render();toast("Куплено: "+u.name)}
- else if(a=="boost"){const c=Math.max(1e6,perSec()*60);if(s.cash<c)return toast("Не хватает денег");s.cash-=c;s.boost=Math.max(Date.now(),s.boost)+12e4;render()}
+ else if(a=="boost"){if(Date.now()<s.adCd)return toast("Реклама на перезарядке");s.adCd=Date.now()+12e4;s.boost=Math.max(Date.now(),s.boost)+12e4;render()}
  else if(a=="item"){const it=ITEMS[+v];if(s.cash<it[2])return toast("Не хватает денег");s.cash-=it[2];s.items[+v]=1;render();toast(it[0]+" "+it[1]+" — теперь ваш")}
  else if(a=="game"){if(busy||cr)return toast("Дождитесь конца раунда");game=v;render()}
  else if(a=="bet"){if(busy||cr)return;let b=s.bet;if(v=="h")b=Math.max(1,Math.floor(b/2));else if(v=="d")b=b*2;else if(v=="p")b=s.cash*.1;else if(v=="m")b=s.cash;else b=+v;s.bet=Math.max(1,Math.floor(Math.min(b,s.cash)));el("bet").textContent="$"+fmt(s.bet)}
