@@ -1,6 +1,6 @@
 {
-  "name": "Денежная империя",
-  "short_name": "Империя",
+  "name": "Мегаполис",
+  "short_name": "Мегаполис",
   "start_url": "./",
   "scope": "./",
   "display": "standalone",
