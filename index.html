@@ -26,12 +26,19 @@ canvas{image-rendering:pixelated;image-rendering:crisp-edges;touch-action:none}
 #pal{display:grid;grid-auto-flow:column;grid-template-rows:repeat(2,auto);gap:6px;overflow-x:auto;touch-action:pan-x;padding:8px 10px calc(env(safe-area-inset-bottom,0px) + 8px);background:var(--pan)}
 #pal button{display:flex;align-items:center;gap:6px;background:var(--pan2);border-radius:10px;padding:8px 10px;white-space:nowrap}
 #pal button.on{outline:2px solid var(--acc)}
-#pal i{width:14px;height:14px;border-radius:4px;display:block;border:1px solid #ffffff40}
+#pal i{width:26px;height:26px;border-radius:8px;display:grid;place-items:center;font-style:normal;font-size:16px;line-height:1;border:1px solid #ffffff30}
+#bar2{display:flex;justify-content:space-between;align-items:center;gap:8px;padding:0 10px 6px;background:var(--pan)}
+#bar2 .grp{display:flex;align-items:center;gap:6px}
+#bar2 .ico{font-size:18px;line-height:1;width:22px;text-align:center}
+#bar2 b{min-width:44px;text-align:center;font-size:14px;color:var(--acc);font-variant-numeric:tabular-nums}
+#bar2 button{background:var(--pan2);border-radius:10px;min-width:38px;height:34px;font-size:20px;line-height:1}
+#bar2 button:disabled{opacity:.3}
 </style>
 </head>
 <body>
 <div id="app">
 <div id="bar"><div id="name">Крупица</div><button data-a="s0">•</button><button data-a="s1" class="on" style="font-size:22px">•</button><button data-a="s2" style="font-size:30px">•</button><button data-a="pause">⏸</button><button data-a="clear">🗑</button></div>
+<div id="bar2"><div class="grp"><span class="ico">🔍</span><button data-a="zout" aria-label="Мельче">−</button><b id="zl">×1</b><button data-a="zin" aria-label="Крупнее">+</button></div><div class="grp"><span class="ico">⏩</span><button data-a="vout" aria-label="Медленнее">−</button><b id="sl">×1</b><button data-a="vin" aria-label="Быстрее">+</button></div></div>
 <div id="stage"><canvas id="cv"></canvas></div>
 <div id="pal"></div>
 </div>
@@ -44,14 +51,26 @@ const COL=[[14,20,26],[222,190,110],[50,110,230],[140,145,155],[110,75,45],[120,
 const K=[0,1,2,3,1,3,4,2,2,5,2,1,3,3,1,1,5,3,3];
 const D=[0,15,8,99,16,99,0,5,20,-1,9,15,99,99,14,16,-2,99,99];
 const DIS=[0,1,0,0,1,1,0,0,0,0,0,1,1,1,1,1,0,1,1];
-$("#pal").innerHTML=NM.map(n=>`<button><i></i>${n}</button>`).join("");/* занять место палитры до замера поля */
-const cs=4,stg=$("#stage"),cv=$("#cv"),ctx=cv.getContext("2d");
-const W=Math.floor(stg.clientWidth/cs),H=Math.floor(stg.clientHeight/cs),N=W*H;
-cv.width=W;cv.height=H;cv.style.width=W*cs+"px";cv.style.height=H*cs+"px";
-const a=new Uint8Array(N),l=new Uint8Array(N),st=new Uint8Array(N),nz=new Int8Array(N);
-for(let i=0;i<N;i++)nz[i]=Math.random()*24-12|0;
-const img=ctx.createImageData(W,H),P=new Uint32Array(img.data.buffer),BG=0xff1a140e;
-let fr=0,tool=1,br=4,paused=false,down=false,cx=0,cy=0,lx=0,ly=0;
+const ICO=["🧽","⏳","💧","🧱","🟫","🪵","🔥","🛢️","🌋","☁️","🧪","🌰","🌿","🧊","🧂","🧨","💨","⚙️","🪨"];
+const CS=[2,3,4,6,8],SP=[.25,.5,1,2,4];/* размер клетки в пикселях; шагов физики за кадр = 3 × скорость */
+const stg=$("#stage"),cv=$("#cv"),ctx=cv.getContext("2d"),BG=0xff1a140e;
+let cs=4,W=0,H=0,N=0,a,l,st,nz,img,P;
+let fr=0,tool=1,br=4,paused=false,down=false,cx=0,cy=0,lx=0,ly=0,zi=2,si=2,acc=0;
+try{const s=JSON.parse(localStorage.getItem("krupitsa")||"{}");if(s.zi>=0&&s.zi<CS.length)zi=s.zi|0;if(s.si>=0&&s.si<SP.length)si=s.si|0}catch(e){}
+const keepPrefs=()=>{try{localStorage.setItem("krupitsa",JSON.stringify({zi,si}))}catch(e){}};
+/* пересоздаёт поле под новый размер клетки; рисунок сохраняется, якорь снизу по центру */
+function setup(n){const oW=W,oH=H,oa=a,ol=l;
+ cs=n;W=Math.floor(stg.clientWidth/cs);H=Math.floor(stg.clientHeight/cs);N=W*H;
+ cv.width=W;cv.height=H;cv.style.width=W*cs+"px";cv.style.height=H*cs+"px";
+ a=new Uint8Array(N);l=new Uint8Array(N);st=new Uint8Array(N);nz=new Int8Array(N);
+ for(let i=0;i<N;i++)nz[i]=Math.random()*24-12|0;
+ img=ctx.createImageData(W,H);P=new Uint32Array(img.data.buffer);
+ if(oa){const dx=(W-oW)>>1,dy=H-oH;
+  for(let y=0;y<oH;y++){const ny=y+dy;if(ny<0||ny>=H)continue;
+   for(let x=0;x<oW;x++){const nx=x+dx;if(nx<0||nx>=W)continue;a[ny*W+nx]=oa[y*oW+x];l[ny*W+nx]=ol[y*oW+x]}}}}
+function ui(){$("#zl").textContent="×"+(CS[zi]/4);$("#sl").textContent="×"+SP[si];
+ $("[data-a=zout]").disabled=zi==0;$("[data-a=zin]").disabled=zi==CS.length-1;
+ $("[data-a=vout]").disabled=si==0;$("[data-a=vin]").disabled=si==SP.length-1}
 const nb=(x,y,n)=>n==0?(y>0?(y-1)*W+x:-1):n==1?(y<H-1?(y+1)*W+x:-1):n==2?(x>0?y*W+x-1:-1):(x<W-1?y*W+x+1:-1);
 const ok=(t,j)=>{const u=a[j];return u==0||((K[u]==2||K[u]==5)&&D[u]<D[t])};
 function mv(i,j){const t=a[j],q=l[j];a[j]=a[i];l[j]=l[i];a[i]=t;l[i]=q;st[i]=fr;st[j]=fr}
@@ -91,15 +110,20 @@ const pos=e=>{const r=cv.getBoundingClientRect();return[Math.floor((e.clientX-r.
 cv.addEventListener("pointerdown",e=>{e.preventDefault();cv.setPointerCapture(e.pointerId);down=true;[cx,cy]=pos(e);lx=cx;ly=cy});
 cv.addEventListener("pointermove",e=>{if(down)[cx,cy]=pos(e)});
 ["pointerup","pointercancel"].forEach(n=>cv.addEventListener(n,()=>down=false));
-function loop(){if(down){line(lx,ly,cx,cy);lx=cx;ly=cy}if(!paused){step();step();step()}render();requestAnimationFrame(loop)}
-function pal(){$("#pal").innerHTML=NM.map((n,i)=>`<button data-t="${i}" class="${tool==i?"on":""}"><i style="background:${i?`rgb(${COL[i]})`:"#ffffff30"}"></i>${n}</button>`).join("")}
+function loop(){if(down){line(lx,ly,cx,cy);lx=cx;ly=cy}
+ if(!paused){acc+=3*SP[si];const t0=performance.now();let n=0;
+  while(acc>=1){step();acc--;if(++n>=24||performance.now()-t0>22){acc=0;break}}}/* не даём игре тормозить интерфейс */
+ render();requestAnimationFrame(loop)}
+function pal(){$("#pal").innerHTML=NM.map((n,i)=>`<button data-t="${i}" class="${tool==i?"on":""}"><i style="background:${i?`rgba(${COL[i]},.4)`:"#ffffff2e"}">${ICO[i]}</i>${n}</button>`).join("")}
 document.addEventListener("click",e=>{const b=e.target.closest("button");if(!b)return;
  if(b.dataset.t!=null){tool=+b.dataset.t;pal()}
+ else if(b.dataset.a=="zin"||b.dataset.a=="zout"){const n=Math.max(0,Math.min(CS.length-1,zi+(b.dataset.a=="zin"?1:-1)));if(n!=zi){down=false;zi=n;setup(CS[zi]);keepPrefs()}ui()}
+ else if(b.dataset.a=="vin"||b.dataset.a=="vout"){si=Math.max(0,Math.min(SP.length-1,si+(b.dataset.a=="vin"?1:-1)));keepPrefs();ui()}
  else if(b.dataset.a=="pause"){paused=!paused;b.textContent=paused?"▶":"⏸"}
  else if(b.dataset.a=="clear"){a.fill(0);l.fill(0)}
  else if(b.dataset.a&&b.dataset.a[0]=="s"){br=[2,4,8][+b.dataset.a[1]];document.querySelectorAll("#bar button[data-a^=s]").forEach(x=>x.classList.toggle("on",x==b))}});
 if("serviceWorker"in navigator)addEventListener("load",()=>navigator.serviceWorker.register("sw.js").catch(()=>{}));
-pal();requestAnimationFrame(loop);
+pal();setup(CS[zi]);ui();requestAnimationFrame(loop);
 </script>
 </body>
 </html>
