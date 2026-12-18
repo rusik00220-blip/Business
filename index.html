@@ -2,127 +2,104 @@
 <html lang="ru">
 <head>
 <meta charset="utf-8">
-<title>Мегаполис</title>
+<title>Крупица</title>
 <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover,user-scalable=no">
 <meta name="apple-mobile-web-app-capable" content="yes">
 <meta name="mobile-web-app-capable" content="yes">
 <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
-<meta name="apple-mobile-web-app-title" content="Мегаполис">
-<meta name="theme-color" content="#0c2723">
+<meta name="apple-mobile-web-app-title" content="Крупица">
+<meta name="theme-color" content="#11161c">
 <link rel="manifest" href="manifest.webmanifest">
 <link rel="apple-touch-icon" href="apple-touch-icon.png">
 <style>
-:root{--bg:#0c2723;--pan:#14372f;--pan2:#1d4d42;--ink:#f3ecd6;--mut:#95b5a8;--gold:#e5b53c;--loss:#ea6a5e;color-scheme:dark}
+:root{--bg:#11161c;--pan:#1b222b;--pan2:#27313d;--ink:#eef1f5;--acc:#ffb84d;color-scheme:dark}
 *{box-sizing:border-box;-webkit-tap-highlight-color:transparent}
-html,body{height:100%;margin:0;background:var(--bg);color:var(--ink);font:16px/1.3 -apple-system,"Avenir Next",system-ui,sans-serif;-webkit-user-select:none;user-select:none;touch-action:none;overscroll-behavior:none;overflow:hidden}
-#app{display:flex;flex-direction:column;height:100%;max-width:560px;margin:0 auto}
-header{padding:calc(env(safe-area-inset-top,0px) + 8px) 16px 8px;background:var(--pan)}
-#cash{font:700 30px/1.1 ui-serif,"New York",Georgia,serif;color:var(--gold)}
-#ps{font-size:13px;color:var(--mut)}
-#goal{margin-top:6px;font-size:13px;background:var(--pan2);border-radius:8px;padding:5px 10px}
-#stage{flex:1;min-height:0;display:flex;align-items:center;justify-content:center}
-canvas{display:block;border-radius:10px}
-#info{display:none;background:var(--pan);padding:8px 12px;align-items:center;gap:8px;font-size:14px}
-#info b{flex:1}
+html,body{height:100%;margin:0;background:var(--bg);color:var(--ink);font:13px/1.2 -apple-system,system-ui,sans-serif;-webkit-user-select:none;user-select:none;touch-action:none;overscroll-behavior:none;overflow:hidden}
+#app{display:flex;flex-direction:column;height:100%}
+#bar{display:flex;gap:6px;align-items:center;padding:calc(env(safe-area-inset-top,0px) + 6px) 10px 6px;background:var(--pan)}
+#name{flex:1;font-weight:700;color:var(--acc);font-size:16px}
 button{font:inherit;border:0;color:inherit}
-#info button,.tool{border-radius:10px;background:var(--gold);color:#2a1f00;font-weight:700;font-size:13px;padding:8px 10px}
-#info .sell{background:var(--pan2);color:var(--ink)}
-#pal{display:flex;gap:6px;overflow-x:auto;padding:8px 10px calc(env(safe-area-inset-bottom,0px) + 8px);background:var(--pan);border-top:1px solid #ffffff14}
-#pal button{flex:none;min-width:64px;background:var(--pan2);border-radius:12px;padding:6px 4px;font-size:11px;line-height:1.2}
-#pal button b{display:block;font-size:24px;font-weight:400}
-#pal .on{outline:2px solid var(--gold)}.dis{opacity:.4}
-#toast{position:fixed;left:50%;top:calc(env(safe-area-inset-top,0px) + 120px);transform:translateX(-50%);background:var(--ink);color:#1a2b26;padding:8px 14px;border-radius:18px;font-size:14px;font-weight:600;opacity:0;transition:opacity .2s;pointer-events:none;max-width:90%;text-align:center}
-#toast.show{opacity:1}
+#bar button{background:var(--pan2);border-radius:10px;min-width:38px;height:36px;font-size:16px}
+#bar .on{outline:2px solid var(--acc)}
+#stage{flex:1;min-height:0;display:flex;align-items:center;justify-content:center}
+canvas{image-rendering:pixelated;image-rendering:crisp-edges;touch-action:none}
+#pal{display:grid;grid-auto-flow:column;grid-template-rows:repeat(2,auto);gap:6px;overflow-x:auto;touch-action:pan-x;padding:8px 10px calc(env(safe-area-inset-bottom,0px) + 8px);background:var(--pan)}
+#pal button{display:flex;align-items:center;gap:6px;background:var(--pan2);border-radius:10px;padding:8px 10px;white-space:nowrap}
+#pal button.on{outline:2px solid var(--acc)}
+#pal i{width:14px;height:14px;border-radius:4px;display:block;border:1px solid #ffffff40}
 </style>
 </head>
 <body>
 <div id="app">
-<header><div id="cash"></div><div id="ps"></div><div id="goal"></div></header>
+<div id="bar"><div id="name">Крупица</div><button data-a="s0">•</button><button data-a="s1" class="on" style="font-size:22px">•</button><button data-a="s2" style="font-size:30px">•</button><button data-a="pause">⏸</button><button data-a="clear">🗑</button></div>
 <div id="stage"><canvas id="cv"></canvas></div>
-<div id="info"></div>
 <div id="pal"></div>
 </div>
-<div id="toast"></div>
 <script>
 "use strict";
-const $=q=>document.querySelector(q),SUF=["","K","M","B","T","Qa","Qi","Sx","Sp","Oc","No","Dc"];
-const fmt=n=>{n=Math.floor(n);if(!isFinite(n))return"∞";if(n<1e3)return""+n;const e=Math.min(Math.floor(Math.log10(n)/3),11);return(n/10**(3*e)).toFixed(2)+SUF[e]};
-const W=7,H=9,N=W*H,KEY="megapolis-v1";
-const B=[["🏠","Дом",5e6,6e4],["🌳","Парк",2e7,0],["🏪","Магазин",1e8,1.2e6],["🏭","Завод",6e8,8e6],["🏢","Небоскрёб",4e9,6e7],["🎡","Аттракционы",3e10,5e8],["🚀","Космопорт",3e11,6e9]];
-const fresh=()=>({cash:1e9,grid:Array(N).fill(null),g:0,col:0,ev:0,t:Date.now(),fort:0});
-let s;try{s=JSON.parse(localStorage.getItem(KEY))}catch(e){}
-s=Object.assign(fresh(),s||{});
-const cv=$("#cv"),ctx=cv.getContext("2d");
-let ts=50,dpr=devicePixelRatio||1,sel=null,pick=-1,E=[],C=[],F=[],last=performance.now(),nextEv=performance.now()+8000,gt=0;
-const cnt=k=>s.grid.filter(b=>b&&b.k==k).length;
-const nb=i=>{const c=i%W,r=i/W|0,o=[];if(c>0)o.push(i-1);if(c<W-1)o.push(i+1);if(r>0)o.push(i-W);if(r<H-1)o.push(i+W);return o};
-const inc=i=>{const b=s.grid[i];if(!b||!B[b.k][3])return 0;const p=nb(i).reduce((a,j)=>a+(s.grid[j]&&s.grid[j].k==1?s.grid[j].l:0),0);return B[b.k][3]*1.8**(b.l-1)*(1+.3*p)};
-const perSec=()=>s.grid.reduce((a,b,i)=>a+inc(i),0);
-const upCost=b=>B[b.k][2]*2.2**b.l;
-const maxL=()=>s.grid.reduce((a,b)=>Math.max(a,b?b.l:0),0);
-const GOALS=[["Построй 3 дома 🏠",()=>cnt(0)>=3,3e7],["Посади парк 🌳 рядом с домом",()=>cnt(1)>=1,5e7],["Построй магазин 🏪",()=>cnt(2)>=1,1e8],["Собери монеты 🪙 15 раз",()=>s.col>=15,3e8],["Улучши здание до уровня 3",()=>maxL()>=3,5e8],["Останови 3 события 🔥🦹🛸",()=>s.ev>=3,1e9],["Построй завод 🏭",()=>cnt(3)>=1,2e9],["Построй небоскрёб 🏢",()=>cnt(4)>=1,5e9],["Построй космопорт 🚀",()=>cnt(6)>=1,5e10]];
-function toast(t){const e=$("#toast");e.textContent=t;e.classList.add("show");clearTimeout(toast.k);toast.k=setTimeout(()=>e.classList.remove("show"),1800)}
-const flo=(x,y,t)=>F.push({x,y,t,a:0});
-const ctr=i=>[(i%W+.5)*ts,((i/W|0)+.5)*ts];
-function resize(){const st=$("#stage");ts=Math.floor(Math.min(st.clientWidth/W,st.clientHeight/H));cv.width=W*ts*dpr;cv.height=H*ts*dpr;cv.style.width=W*ts+"px";cv.style.height=H*ts+"px"}
-function pal(){$("#pal").innerHTML=B.map((b,i)=>`<button data-k="${i}" data-cost="${b[2]}" class="${pick==i?"on":""}"><b>${b[0]}</b>${b[1]}<br>$${fmt(b[2])}</button>`).join("")+`<button data-a="all"><b>💰</b>Собрать<br>всё</button><button data-a="fort" id="fort"><b>🎡</b>Колесо</button>`}
-function info(){const e=$("#info");if(sel==null||!s.grid[sel]){e.style.display="none";return}const b=s.grid[sel],d=B[b.k];e.style.display="flex";
- e.innerHTML=`<b>${d[0]} ${d[1]} · ур.${b.l}<br><span style="font-weight:400;color:var(--mut)">${d[3]?"+$"+fmt(inc(sel))+"/с":"+30% соседям за уровень"}</span></b>${b.l<10?`<button data-a="up" data-cost="${upCost(b)}">Улучшить $${fmt(upCost(b))}</button>`:""}<button class="sell" data-a="sell">Снести</button>`}
-function collect(i,quiet){const b=s.grid[i];if(!b||b.st<1||b.fire)return 0;const v=b.st;s.cash+=v;b.st=0;b.pop=1;s.col++;if(!quiet){const[x,y]=ctr(i);flo(x,y,"+$"+fmt(v))}return v}
-function spawn(){const bs=s.grid.map((b,i)=>b?i:-1).filter(i=>i>=0),r=Math.random();
- if(r<.35||!bs.length){E.push({t:"ufo",x:-1,y:1+Math.random()*(H-2),end:performance.now()+7000})}
- else{const i=bs[Math.random()*bs.length|0];if(E.some(e=>e.i==i))return;
-  if(r<.7){s.grid[i].fire=1;E.push({t:"fire",i,hp:6,end:performance.now()+12000});toast("🔥 Пожар! Тапай по зданию")}else{E.push({t:"thief",i,hp:3,end:performance.now()+10000});toast("🦹 Вор! Поймай его")}}}
-function endEv(e,ok){E=E.filter(x=>x!=e);if(e.t=="fire")s.grid[e.i]&&(s.grid[e.i].fire=0);
- if(ok){s.ev++;const v=perSec()*(e.t=="ufo"?150:e.t=="fire"?30:40)+2e7;s.cash+=v;const p=e.t=="ufo"?[e.x*ts,e.y*ts]:ctr(e.i);flo(p[0],p[1],"+$"+fmt(v))}
- else if(e.t=="fire"){const b=s.grid[e.i];if(b)b.st=0;toast("Пожар уничтожил сборы")}
- else if(e.t=="thief"){const v=s.cash*.03;s.cash-=v;toast("Вор украл $"+fmt(v))}}
-function frame(now){const dt=Math.min(.1,(now-last)/1e3);last=now;
- s.grid.forEach((b,i)=>{if(!b||b.fire)return;const r=inc(i);b.st=Math.min(r*60,(b.st||0)+r*dt);if(b.pop>0)b.pop=Math.max(0,b.pop-dt*3)});
- if(now>nextEv){spawn();nextEv=now+12000+Math.random()*13000}
- E.slice().forEach(e=>{if(e.t=="ufo"){e.x+=dt*(W+2)/6.5}if(now>e.end||(e.t=="ufo"&&e.x>W+1))endEv(e,false)});
- const want=Math.min(14,2+cnt(0)*2);while(C.length<want)C.push({x:Math.random()*W,y:Math.random()*H,tx:Math.random()*W,ty:Math.random()*H,e:["🚶","🚶‍♀️","🧑‍💼","🏃","🐕"][Math.random()*5|0],cd:0});C.length=Math.min(C.length,want);
- C.forEach(c=>{const dx=c.tx-c.x,dy=c.ty-c.y,d=Math.hypot(dx,dy);if(d<.1){c.tx=.5+Math.random()*(W-1);c.ty=.5+Math.random()*(H-1)}else{c.x+=dx/d*dt*1.1;c.y+=dy/d*dt*1.1}});
- gt+=dt;if(gt>1){gt=0;const g=GOALS[s.g];if(g&&g[1]()){s.cash+=g[2];s.g++;toast("🎯 Цель выполнена! +$"+fmt(g[2]))}}
- draw(now);requestAnimationFrame(frame)}
-function draw(now){ctx.setTransform(dpr,0,0,dpr,0,0);const w=W*ts,h=H*ts;
- for(let i=0;i<N;i++){const c=i%W,r=i/W|0;ctx.fillStyle=(c+r)%2?"#2f6b45":"#2a6040";ctx.fillRect(c*ts,r*ts,ts,ts)}
- ctx.textAlign="center";ctx.textBaseline="middle";
- s.grid.forEach((b,i)=>{const[x,y]=ctr(i);
-  if(!b){if(pick>=0){ctx.fillStyle="#ffffff40";ctx.font=ts*.5+"px sans-serif";ctx.fillText("+",x,y)}return}
-  ctx.fillStyle="#00000030";ctx.fillRect(x-ts/2+2,y-ts/2+2,ts-4,ts-4);
-  if(sel==i){ctx.strokeStyle="#e5b53c";ctx.lineWidth=3;ctx.strokeRect(x-ts/2+2,y-ts/2+2,ts-4,ts-4)}
-  const sc=1+.25*(b.pop||0);ctx.font=ts*.6*sc+"px serif";ctx.fillText(B[b.k][0],x,y+ts*.04);
-  ctx.font="bold "+ts*.2+"px sans-serif";ctx.fillStyle="#fff";ctx.fillText("★"+b.l,x-ts*.28,y+ts*.38);
-  const cap=inc(i)*60;if(cap&&b.st>=cap*.25&&!b.fire){ctx.font=ts*.3+"px serif";ctx.fillText("🪙",x+ts*.3,y-ts*.3+Math.sin(now/200+i)*3)}});
- C.forEach(c=>{ctx.font=ts*.4+"px serif";ctx.fillText(c.e,c.x*ts,c.y*ts);if(c.cd>now)ctx.fillText("😊",c.x*ts,c.y*ts-ts*.3)});
- E.forEach(e=>{if(e.t=="ufo"){ctx.font=ts*.8+"px serif";ctx.fillText("🛸",e.x*ts,e.y*ts+Math.sin(now/150)*4)}else{const[x,y]=ctr(e.i);ctx.font=ts*.7+"px serif";ctx.fillText(e.t=="fire"?"🔥":"🦹",x+Math.sin(now/90)*3,y-ts*.1)}});
- const ph=(now/1e3%120)/120,a=.45*(.5-.5*Math.cos(ph*2*Math.PI));ctx.fillStyle=`rgba(8,14,50,${a})`;ctx.fillRect(0,0,w,h);
- F.forEach(f=>{f.a+=.016;ctx.globalAlpha=Math.max(0,1-f.a/.9);ctx.fillStyle="#ffe28a";ctx.font="bold "+ts*.28+"px sans-serif";ctx.fillText(f.t,f.x,f.y-f.a*60)});ctx.globalAlpha=1;F=F.filter(f=>f.a<.9);
- $("#cash").textContent="$"+fmt(s.cash);$("#ps").textContent="+$"+fmt(perSec())+" в секунду · "+(a>.25?"🌙 ночь":"☀️ день");
- const g=GOALS[s.g];$("#goal").textContent=g?"🎯 "+g[0]+" → +$"+fmt(g[2]):"🎯 Все цели выполнены. Стройте дальше!";
- if(now%250<20){document.querySelectorAll("[data-cost]").forEach(e=>e.classList.toggle("dis",+e.dataset.cost>s.cash));const f=$("#fort");if(f)f.lastChild.textContent=Date.now()>=s.fort?"Колесо":Math.ceil((s.fort-Date.now())/1e3)+" с"}}
-cv.addEventListener("pointerdown",ev=>{ev.preventDefault();const r=cv.getBoundingClientRect(),px=(ev.clientX-r.left)/ts,py=(ev.clientY-r.top)/ts,now=performance.now();
- const u=E.find(e=>e.t=="ufo"&&Math.hypot(e.x-px,e.y-py)<.9);if(u)return endEv(u,true);
- const ci=Math.floor(py)*W+Math.floor(px),ee=E.find(e=>e.i==ci);
- if(ee){ee.hp--;flo(px*ts,py*ts,ee.t=="fire"?"💦":"🥊");if(ee.hp<=0)endEv(ee,true);return}
- const c=C.find(c=>c.cd<now&&Math.hypot(c.x-px,c.y-py)<.55);if(c){c.cd=now+5000;const v=perSec()*10+2e5;s.cash+=v;flo(c.x*ts,c.y*ts,"+$"+fmt(v));return}
- if(px<0||py<0||px>=W||py>=H)return;const b=s.grid[ci];
- if(b){collect(ci);sel=ci;info()}
- else if(pick>=0){const d=B[pick];if(s.cash<d[2])return toast("Не хватает денег");s.cash-=d[2];s.grid[ci]={k:pick,l:1,st:0,pop:1};sel=ci;info()}
- else{sel=null;info()}});
-document.addEventListener("click",ev=>{const x=ev.target.closest("button");if(!x)return;const a=x.dataset.a;
- if(x.dataset.k!=null){const k=+x.dataset.k;pick=pick==k?-1:k;sel=null;pal();info()}
- else if(a=="all"){let t=0;s.grid.forEach((b,i)=>t+=collect(i,1));toast(t?"Собрано $"+fmt(t):"Пока нечего собирать")}
- else if(a=="fort"){if(Date.now()<s.fort)return toast("Колесо ещё крутится");s.fort=Date.now()+6e4;const m=[10,30,60,120,300,1500][Math.min(5,Math.random()**3*6|0)],v=(perSec()+1e6)*m;s.cash+=v;toast("🎡 Колесо: +$"+fmt(v))}
- else if(a=="up"){const b=s.grid[sel],c=upCost(b);if(s.cash<c)return toast("Не хватает денег");s.cash-=c;b.l++;b.pop=1;info()}
- else if(a=="sell"){const b=s.grid[sel];s.cash+=B[b.k][2]/2;s.grid[sel]=null;sel=null;info()}});
-const save=()=>{s.t=Date.now();try{localStorage.setItem(KEY,JSON.stringify(s))}catch(e){}};
-setInterval(save,5e3);addEventListener("pagehide",save);addEventListener("resize",resize);
-document.addEventListener("visibilitychange",()=>{if(document.hidden)save();else last=performance.now()});
+const $=q=>document.querySelector(q);
+const NM=["Ластик","Песок","Вода","Стена","Земля","Дерево","Огонь","Масло","Лава","Пар","Кислота","Семя","Растение","Лёд","Соль","Порох","Газ","Металл","Камень"];
+const COL=[[14,20,26],[222,190,110],[50,110,230],[140,145,155],[110,75,45],[120,80,40],[255,120,20],[90,70,30],[255,80,0],[170,180,200],[120,255,60],[150,200,80],[40,150,50],[170,225,255],[245,245,245],[70,70,75],[190,150,230],[170,180,190],[105,100,95]];
+// виды: 1 порошок, 2 жидкость, 3 твёрдое, 4 огонь, 5 газ
+const K=[0,1,2,3,1,3,4,2,2,5,2,1,3,3,1,1,5,3,3];
+const D=[0,15,8,99,16,99,0,5,20,-1,9,15,99,99,14,16,-2,99,99];
+const DIS=[0,1,0,0,1,1,0,0,0,0,0,1,1,1,1,1,0,1,1];
+$("#pal").innerHTML=NM.map(n=>`<button><i></i>${n}</button>`).join("");/* занять место палитры до замера поля */
+const cs=4,stg=$("#stage"),cv=$("#cv"),ctx=cv.getContext("2d");
+const W=Math.floor(stg.clientWidth/cs),H=Math.floor(stg.clientHeight/cs),N=W*H;
+cv.width=W;cv.height=H;cv.style.width=W*cs+"px";cv.style.height=H*cs+"px";
+const a=new Uint8Array(N),l=new Uint8Array(N),st=new Uint8Array(N),nz=new Int8Array(N);
+for(let i=0;i<N;i++)nz[i]=Math.random()*24-12|0;
+const img=ctx.createImageData(W,H),P=new Uint32Array(img.data.buffer),BG=0xff1a140e;
+let fr=0,tool=1,br=4,paused=false,down=false,cx=0,cy=0,lx=0,ly=0;
+const nb=(x,y,n)=>n==0?(y>0?(y-1)*W+x:-1):n==1?(y<H-1?(y+1)*W+x:-1):n==2?(x>0?y*W+x-1:-1):(x<W-1?y*W+x+1:-1);
+const ok=(t,j)=>{const u=a[j];return u==0||((K[u]==2||K[u]==5)&&D[u]<D[t])};
+function mv(i,j){const t=a[j],q=l[j];a[j]=a[i];l[j]=l[i];a[i]=t;l[i]=q;st[i]=fr;st[j]=fr}
+function ign(j){a[j]=6;l[j]=25+Math.random()*30|0}
+function boom(j,r){const x0=j%W,y0=j/W|0;for(let dy=-r;dy<=r;dy++)for(let dx=-r;dx<=r;dx++){const x=x0+dx,y=y0+dy;if(x<0||y<0||x>=W||y>=H||dx*dx+dy*dy>r*r)continue;const c=y*W+x,u=a[c];if(u!=3&&u!=17){a[c]=6;l[c]=10+Math.random()*20|0}}}
+function fall(i,x,y,t,diag){if(y>=H-1)return false;const d=i+W;if(ok(t,d)){mv(i,d);return true}if(diag<1&&Math.random()>diag)return false;const s=Math.random()<.5?-1:1;for(const q of[s,-s]){const xx=x+q;if(xx<0||xx>=W)continue;if(ok(t,d+q)&&ok(t,i+q)){mv(i,d+q);return true}}return false}
+function rise(i,x,y,p){if(Math.random()>p)return;const u=nb(x,y,0);if(u>=0&&a[u]==0){mv(i,u);return}const j=nb(x,y,Math.random()<.5?2:3);if(j>=0&&a[j]==0)mv(i,j)}
+function react(i,x,y,t){
+ if(t==11){const b=nb(x,y,1);if(b>=0&&a[b]==4)for(let n=0;n<4;n++){const j=nb(x,y,n);if(j>=0&&a[j]==2){a[i]=12;return}}return}
+ for(let n=0;n<4;n++){const j=nb(x,y,n);if(j<0)continue;const u=a[j],r=Math.random();
+  if(t==6||t==8){
+   if(u==5&&r<(t==6?.04:.1))ign(j);else if(u==12&&r<.1)ign(j);else if(u==7&&r<.4)ign(j);
+   else if(u==16)boom(j,2);else if(u==15)boom(j,4);else if(u==13)a[j]=2;
+   else if(u==2){a[j]=9;l[j]=60+r*40|0;if(t==6){a[i]=0}else{a[i]=18}return}
+  }else if(t==10){if(DIS[u]&&r<.08){a[j]=0;l[j]=0;if(Math.random()<.4){a[i]=0;return}}}
+  else if(t==14){if(u==2&&r<.03){a[i]=0;return}if(u==13&&r<.1){a[j]=2;a[i]=0;return}}
+  else if(t==12){if(u==2&&r<.05)a[j]=12}
+ }}
+function step(){fr=fr%255+1;const dl=fr&1;
+ for(let y=H-1;y>=0;y--)for(let k=0;k<W;k++){const x=dl?k:W-1-k,i=y*W+x;let t=a[i];if(!t||st[i]==fr)continue;
+  if(t==6){if(l[i]>0)l[i]--;else{a[i]=0;continue}}
+  if(t==6||t==8||t==10||t==14||t==12||t==11){react(i,x,y,t);if(a[i]!=t)continue}
+  const kd=K[t];
+  if(kd==1){fall(i,x,y,t,t==4?.4:1)}
+  else if(kd==2){if(t==8&&Math.random()>.25)continue;if(!fall(i,x,y,t,1)){const s=Math.random()<.5?-1:1;for(const q of[s,-s]){const xx=x+q;if(xx>=0&&xx<W&&ok(t,i+q)){mv(i,i+q);break}}}}
+  else if(kd==4)rise(i,x,y,.5);
+  else if(kd==5){if(t==9){if(l[i]>0)l[i]--;else{a[i]=2;continue}}rise(i,x,y,t==9?.8:.5)}
+ }}
+function render(){for(let i=0;i<N;i++){const t=a[i];if(!t){P[i]=BG;continue}const q=COL[t],v=nz[i];let r=q[0],g=q[1],b=q[2];
+  if(t==6){g=Math.min(230,60+l[i]*4)}else if(t==8){const f=v*2;r+=f;g+=f}else if(t!=9&&t!=3){r+=v;g+=v;b+=v}
+  r=r<0?0:r>255?255:r;g=g<0?0:g>255?255:g;b=b<0?0:b>255?255:b;P[i]=0xff000000|b<<16|g<<8|r}
+ ctx.putImageData(img,0,0)}
+function dab(x0,y0){const r=br,solid=K[tool]==3;for(let dy=-r;dy<=r;dy++)for(let dx=-r;dx<=r;dx++){const x=x0+dx,y=y0+dy;if(x<0||y<0||x>=W||y>=H||dx*dx+dy*dy>r*r)continue;const i=y*W+x;
+ if(tool==0){a[i]=0;l[i]=0}else if(a[i]==0&&(solid||Math.random()<.5)){a[i]=tool;l[i]=tool==6?20+Math.random()*20|0:tool==9?60+Math.random()*40|0:0}}}
+function line(x0,y0,x1,y1){const n=Math.max(Math.abs(x1-x0),Math.abs(y1-y0),1);for(let s=0;s<=n;s++)dab(Math.round(x0+(x1-x0)*s/n),Math.round(y0+(y1-y0)*s/n))}
+const pos=e=>{const r=cv.getBoundingClientRect();return[Math.floor((e.clientX-r.left)/cs),Math.floor((e.clientY-r.top)/cs)]};
+cv.addEventListener("pointerdown",e=>{e.preventDefault();cv.setPointerCapture(e.pointerId);down=true;[cx,cy]=pos(e);lx=cx;ly=cy});
+cv.addEventListener("pointermove",e=>{if(down)[cx,cy]=pos(e)});
+["pointerup","pointercancel"].forEach(n=>cv.addEventListener(n,()=>down=false));
+function loop(){if(down){line(lx,ly,cx,cy);lx=cx;ly=cy}if(!paused){step();step();step()}render();requestAnimationFrame(loop)}
+function pal(){$("#pal").innerHTML=NM.map((n,i)=>`<button data-t="${i}" class="${tool==i?"on":""}"><i style="background:${i?`rgb(${COL[i]})`:"#ffffff30"}"></i>${n}</button>`).join("")}
+document.addEventListener("click",e=>{const b=e.target.closest("button");if(!b)return;
+ if(b.dataset.t!=null){tool=+b.dataset.t;pal()}
+ else if(b.dataset.a=="pause"){paused=!paused;b.textContent=paused?"▶":"⏸"}
+ else if(b.dataset.a=="clear"){a.fill(0);l.fill(0)}
+ else if(b.dataset.a&&b.dataset.a[0]=="s"){br=[2,4,8][+b.dataset.a[1]];document.querySelectorAll("#bar button[data-a^=s]").forEach(x=>x.classList.toggle("on",x==b))}});
 if("serviceWorker"in navigator)addEventListener("load",()=>navigator.serviceWorker.register("sw.js").catch(()=>{}));
-s.grid.forEach(b=>{if(b)b.fire=0});
-resize();pal();info();requestAnimationFrame(frame);
+pal();requestAnimationFrame(loop);
 </script>
 </body>
 </html>

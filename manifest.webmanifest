@@ -1,12 +1,12 @@
 {
-  "name": "Мегаполис",
-  "short_name": "Мегаполис",
+  "name": "Крупица",
+  "short_name": "Крупица",
   "start_url": "./",
   "scope": "./",
   "display": "standalone",
   "orientation": "portrait",
-  "background_color": "#0c2723",
-  "theme_color": "#0c2723",
+  "background_color": "#11161c",
+  "theme_color": "#11161c",
   "lang": "ru",
   "icons": [
     { "src": "icon-192.png", "sizes": "192x192", "type": "image/png" },
